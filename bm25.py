@@ -1,11 +1,11 @@
-"""BM25 keyword search baseline on SciFact."""
 import json
 import os
 
 import bm25s
+
 from load_data import load_scifact
 
-try:  # stemming ("proteins" -> "protein") usually helps a little
+try:
     import Stemmer
     STEMMER = Stemmer.Stemmer("english")
 except ImportError:
@@ -16,7 +16,6 @@ TOP_K = 100
 
 
 def bm25_search(docs, queries, k=TOP_K):
-    """Return {query_id: {doc_id: score}} for the top-k docs of each query."""
     doc_ids = list(docs)
     corpus_tokens = bm25s.tokenize(
         [docs[d] for d in doc_ids], stopwords="en", stemmer=STEMMER)
@@ -42,7 +41,6 @@ if __name__ == "__main__":
     results = bm25_search(docs, queries)
     print("BM25:", score(results))
 
-    # Save results so later steps (hybrid search, re-ranking) can reuse them
     os.makedirs("results", exist_ok=True)
     with open("results/bm25.json", "w") as f:
         json.dump(results, f)

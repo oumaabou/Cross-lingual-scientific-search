@@ -2,3 +2,4 @@ ir_datasets
 ranx
 bm25s
 PyStemmer
+openpyxl

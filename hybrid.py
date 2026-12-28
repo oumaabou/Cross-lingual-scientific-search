@@ -1,13 +1,7 @@
-"""Week 2: compare BM25, dense search and hybrid (BM25 + dense) on SciFact.
-
-Hybrid uses Reciprocal Rank Fusion (RRF): each document gets points based on
-its rank in each list (1 / (60 + rank)), and the points are added up.
-It only uses ranks, so BM25 scores and embedding scores never need to be
-on the same scale.
-"""
 import json
 
 from ranx import Run, fuse
+
 from evaluate import score
 
 FILES = {

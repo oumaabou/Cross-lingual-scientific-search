@@ -1,11 +1,7 @@
-"""Score any search method on SciFact.
-
-Every method must return results in this format:
-    {query_id: {doc_id: score, ...}, ...}
-then call score(results).
-"""
 import random
+
 from ranx import Qrels, Run, evaluate
+
 from load_data import DATASET, load_scifact
 
 METRICS = ["ndcg@10", "recall@100"]
@@ -17,7 +13,6 @@ def score(results):
 
 
 if __name__ == "__main__":
-    # Sanity check: a random "search engine" should score close to 0
     docs, queries = load_scifact()
     ids = list(docs)
     random.seed(0)
