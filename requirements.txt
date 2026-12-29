@@ -3,3 +3,4 @@ ranx
 bm25s
 PyStemmer
 openpyxl
+scipy
