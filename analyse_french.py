@@ -48,10 +48,14 @@ def paired(h, m):
     return (1.0 if same else ttest_rel(h, m).pvalue), (1.0 if same else wilcoxon(h, m).pvalue)
 
 
-if __name__ == "__main__":
+def ids_and_queries():
     human = read_tsv("translations/scifact_queries_fr_human.tsv")
     machine = read_tsv(f"{RESULTS}/scifact_queries_fr_machine_nllb.tsv")
-    ids = sorted(human, key=int)
+    return sorted(human, key=int), human, machine
+
+
+if __name__ == "__main__":
+    ids, human, machine = ids_and_queries()
 
     for metric in ["ndcg@10", "recall@100"]:
         print(f"\nHuman vs machine French: {metric}")
