@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "Lost in Machine Translation? Human-Translated French Queries for Cross-Lingual Scientific Retrieval"
+authors:
+  - family-names: "Aboubakar Abdi"
+    given-names: "Oumalkaire"
+    email: "OumalkaireAboubakar@outlook.com"
+    affiliation: "Asia Pacific University of Technology & Innovation; De Montfort University"
+repository-code: "https://github.com/oumaabou/Cross-lingual-scientific-search"
+license: MIT
+date-released: "2026-12-31"
+keywords:
+  - cross-lingual information retrieval
+  - machine translation
+  - SciFact
+  - French

@@ -2,14 +2,17 @@
 
 Can a French speaker find English research papers by searching in French? And do benchmarks built with machine-translated queries give a true picture of how well that works?
 
-This project builds a search pipeline for scientific claims (BM25, dense retrieval, hybrid fusion and a fine-tuned cross-encoder re-ranker) on [SciFact](https://github.com/allenai/scifact), and introduces **300 SciFact test queries translated into French by hand by a native speaker**. It compares them with the same queries machine-translated by NLLB-200.
+This project builds a search pipeline for scientific claims (BM25, dense retrieval, hybrid fusion and a fine-tuned cross-encoder re-ranker) on [SciFact](https://github.com/allenai/scifact), and introduces **300 SciFact test queries translated into French by hand by a native speaker**. It compares them with the same queries machine-translated by three systems: NLLB-200 600M, NLLB-200 1.3B and the language model Qwen2.5-7B-Instruct.
 
 ## Key findings
 
-1. **Machine-translated queries inflate keyword-based recall.** For every pipeline that uses BM25, Recall@100 is significantly higher with machine-translated French than with human French (BM25: 0.697 vs 0.655, p = 0.02; BM25 + multilingual embeddings: 0.898 vs 0.859, p = 0.004). Dense-only and translate-then-search pipelines are unaffected.
-2. **The cause is leftover English.** Machine translation keeps 20.1% of the English query words unchanged, compared with 15.2% for human translation (p < 10⁻²⁰), for example "BAT" where a French speaker writes "TAB". Those words match the English papers.
-3. **Top-10 quality does not differ significantly** between human and machine-translated queries (nDCG@10, all p > 0.16).
-4. **Best pipeline for French users:** translate the query to English, then search and re-rank with a cross-encoder fine-tuned on SciFact. nDCG@10 is 0.721, against 0.744 with the original English queries.
+1. **Machine-translated queries inflate keyword-based recall.** With BM25, all three translators give higher Recall@100 than human French (NLLB-600M +0.042, NLLB-1.3B +0.045, Qwen2.5-7B +0.065, every 95% interval above zero). The gain carries into the hybrid pipelines; dense-only and translate-then-search pipelines are unaffected. After Benjamini–Hochberg correction over all 36 comparisons, three of the seven recall gains remain significant.
+2. **The cause is leftover English.** Machine translation keeps 19–20% of the English query words unchanged, compared with 15% for human translation (p < 10⁻¹⁵), for example "BAT" where a French speaker writes "TAB". About half of the extra words are also ordinary French words; the rest are leaked acronyms and English-only terms.
+3. **An ablation confirms it.** Removing the extra English from the machine translations erases their recall advantage, adding the same words to the human translations reproduces most of it, and removing as many other words leaves the advantage in place.
+4. **Stronger translation does not fix it.** The language model keeps the most English and inflates recall the most.
+5. **Top-10 quality agrees.** No translator differs from human queries in nDCG@10, and 10 of the 18 comparisons are equivalent within ±0.03.
+6. **Best pipeline for French users:** translate the query to English, then re-rank with a cross-encoder fine-tuned on SciFact: nDCG@10 0.722 ± 0.003, against 0.746 ± 0.003 for English (3 seeds).
+7. **The dataset is robust to proofreading:** the original and proofread translations score within 0.005 of each other everywhere.
 
 ## Results
 
@@ -22,9 +25,9 @@ This project builds a search pipeline for scientific claims (BM25, dense retriev
 | Dense: multilingual-e5-small | 0.677 | 0.925 |
 | Hybrid: BM25 + bge (RRF) | 0.723 | 0.965 |
 | + pretrained MS MARCO re-ranker | 0.688 | 0.965 |
-| + re-ranker fine-tuned on SciFact | **0.741** | 0.965 |
+| + re-ranker fine-tuned on SciFact (3 seeds) | **0.746 ± 0.003** | 0.965 |
 
-### French queries (nDCG@10 / Recall@100)
+### French queries (nDCG@10 / Recall@100; machine = NLLB-600M)
 
 | Pipeline | English | French (human) | French (machine) |
 | --- | --- | --- | --- |
@@ -33,9 +36,9 @@ This project builds a search pipeline for scientific claims (BM25, dense retriev
 | Direct: BM25 + multilingual-e5 | 0.716 / 0.948 | 0.531 / 0.859 | 0.545 / 0.898 |
 | Direct: + multilingual re-ranker | 0.737 / 0.948 | 0.680 / 0.859 | 0.686 / 0.898 |
 | Translate to English: BM25 + bge | 0.723 / 0.965 | 0.703 / 0.948 | 0.704 / 0.952 |
-| Translate to English: + fine-tuned re-ranker | **0.744** / 0.965 | **0.721** / 0.948 | **0.724** / 0.952 |
+| Translate to English: + fine-tuned re-ranker (3 seeds) | **0.746** / 0.965 | **0.722** / 0.948 | **0.727** / 0.952 |
 
-The fine-tuned re-ranker scored 0.741 and 0.744 on English queries in two separate training runs.
+The full table for all three translators and the pre-proofreading queries is in the paper's appendix.
 
 ## The French query set
 
@@ -45,9 +48,9 @@ The fine-tuned re-ranker scored 0.741 and 0.744 on English queries in two separa
 - The meaning and strength of each claim are kept exactly, including negations.
 - Standard French acronyms are used when they exist (vMCJ, TAB, ERO, SMD, BPCO, IEC); otherwise the English acronym is kept.
 - Typos in the English source were not copied into the French.
-- Proofreading corrected 34 queries; the original wording is kept in the spreadsheet.
+- Proofreading corrected 34 queries; the original wording is kept in the spreadsheet and in `translations/scifact_queries_fr_human_original.tsv`.
 
-SciFact's own license applies to the underlying claims; see the [SciFact repository](https://github.com/allenai/scifact).
+`translations/scifact_claims_for_second_translator.xlsx` holds a random subset of 50 English claims for an independent second translation.
 
 ## Repository
 
@@ -60,7 +63,13 @@ SciFact's own license applies to the underlying claims; see the [SciFact reposit
 | `notebooks/02_dense_retrieval.ipynb` | Dense retrieval (Colab, GPU) |
 | `notebooks/03_reranker.ipynb` | Pretrained and fine-tuned re-rankers (Colab, GPU) |
 | `notebooks/04_french_experiments.ipynb` | Machine translation and all French experiments (Colab, GPU) |
+| `notebooks/05_robustness.ipynb` | Three seeds, pre-proofreading queries, NLLB-1.3B and Qwen2.5-7B (Colab, GPU) |
 | `analyse_french.py` | Human vs machine significance tests and English-overlap analysis |
+| `analyse_robustness.py` | The same analysis across all translators and seeds |
+| `analyse_review.py` | Multiple-comparison corrections, equivalence tests, word categories and bootstrap intervals |
+| `ablation_bm25.py` | Removes or adds the leftover English words and re-runs BM25 |
+| `make_figures.py` | Draws the paper's figures from the results |
+| `paper/` | The paper (`main.tex` anonymous, `preprint.tex` with author) |
 | `translations/` | The French query set |
 
 ## Reproduce
@@ -75,6 +84,18 @@ Then run the notebooks in order on Google Colab with a T4 GPU, put their output 
 ```
 python hybrid.py
 python analyse_french.py
+python analyse_robustness.py
+python analyse_review.py
+python ablation_bm25.py
+python make_figures.py
 ```
 
 The `results/` folder is not tracked in Git because of its size.
+
+## Citation
+
+If you use the French queries or code, please cite this repository (see `CITATION.cff`).
+
+## License
+
+The code is released under the MIT License (`LICENSE`). The French queries are translations of SciFact claims, so they follow SciFact's license, [CC BY-NC 2.0](https://creativecommons.org/licenses/by-nc/2.0/); please also cite [SciFact](https://github.com/allenai/scifact).

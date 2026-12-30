@@ -1,4 +1,3 @@
-import json
 import os
 
 import matplotlib
@@ -7,111 +6,119 @@ import numpy as np
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from analyse_french import (english, english_overlap, ids_and_queries, load_run,
-                            per_query, paired)
+from analyse_french import english
+from analyse_review import bh, boot_mean
+from analyse_robustness import (CONDITIONS, METHODS, load, overlap, paired,
+                                per_query, read_tsv, scores)
 
-HUMAN, MACHINE, ENGLISH = "#257de0", "#f47230", "#8a8a8a"
-INK, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
 OUT = "paper/figures"
-
-PIPELINES = [
-    ("direct_bm25", "Direct: BM25"),
-    ("direct_me5", "Direct: mE5"),
-    ("direct_bm25_plus_me5", "Direct: BM25 + mE5"),
-    ("direct_plus_multilingual_re-ranker", "Direct: + multilingual re-ranker"),
-    ("translate_bm25_plus_bge", "Translate: BM25 + bge"),
-    ("translate_plus_fine-tuned_re-ranker", "Translate: + fine-tuned re-ranker"),
-]
+MT = [("NLLB-600M", "#f47230", "s"), ("NLLB-1.3B", "#00a888", "^"), ("Qwen2.5-7B", "#6a4ce2", "D")]
+INK, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
 
 plt.rcParams.update({
     "font.family": "serif", "font.serif": ["Times New Roman", "Times", "Nimbus Roman", "DejaVu Serif"],
     "font.size": 8, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "text.color": INK,
-    "xtick.color": MUTED, "ytick.color": INK, "axes.linewidth": 0.6,
-    "xtick.major.width": 0.6, "ytick.major.size": 0, "pdf.fonttype": 42,
+    "xtick.color": MUTED, "ytick.color": INK, "axes.linewidth": 0.6, "ytick.major.size": 0, "pdf.fonttype": 42,
 })
 
 
-def stars(p):
-    return "**" if p < 0.01 else "*" if p < 0.05 else ""
+def corrected_significance(ids):
+    keys, pt, pw = [], [], []
+    for metric in ["ndcg@10", "recall@100"]:
+        for m in METHODS:
+            h = scores(CONDITIONS["Human"], METHODS[m], metric, ids)
+            for name, _, _ in MT:
+                p_t, p_w = paired(scores(CONDITIONS[name], METHODS[m], metric, ids), h)
+                keys.append((metric, m, name))
+                pt.append(p_t)
+                pw.append(p_w)
+    return {k: max(a, b) < 0.05 for k, a, b in zip(keys, bh(np.array(pt)), bh(np.array(pw)))}
 
 
-def dumbbell(ax, metric, ids, title):
-    rows = []
-    for key, label in PIPELINES:
-        e = per_query(load_run("english_original", key), metric, ids).mean()
-        h = per_query(load_run("french_human", key), metric, ids)
-        m = per_query(load_run("french_machine", key), metric, ids)
-        rows.append((label, e, h.mean(), m.mean(), paired(h, m)[0]))
-    y = np.arange(len(rows))[::-1]
-    for yi, (label, e, h, m, p) in zip(y, rows):
-        ax.plot([h, m], [yi + 0.14, yi - 0.14], color="#bdbdbd", lw=1.6, zorder=1, solid_capstyle="round")
-        ax.plot([e], [yi], marker="|", ms=11, mew=1.6, color=ENGLISH, zorder=2)
-        ax.scatter([h], [yi + 0.14], s=26, color=HUMAN, zorder=3, edgecolor="white", linewidth=0.8)
-        ax.scatter([m], [yi - 0.14], s=26, color=MACHINE, zorder=3, edgecolor="white", linewidth=0.8, marker="s")
-        if stars(p):
-            ax.text(max(h, m, e) + 0.01, yi, stars(p), va="center", ha="left", fontsize=9, color=INK)
+def forest(ax, metric, ids, title, significant):
+    labels = list(METHODS)
+    y = np.arange(len(labels))[::-1]
+    offsets = [0.22, 0.0, -0.22]
+    for (name, color, marker), off in zip(MT, offsets):
+        for yi, m in zip(y, labels):
+            h = scores(CONDITIONS["Human"], METHODS[m], metric, ids)
+            a = scores(CONDITIONS[name], METHODS[m], metric, ids)
+            d = a - h
+            ci = 1.96 * d.std(ddof=1) / np.sqrt(len(d))
+            sig = significant[(metric, m, name)]
+            ax.errorbar(d.mean(), yi + off, xerr=ci, fmt="none", ecolor=color, elinewidth=1, capsize=0, zorder=2)
+            ax.scatter(d.mean(), yi + off, marker=marker, s=24, zorder=3, linewidths=1,
+                       facecolor=color if sig else "white", edgecolor=color)
+    ax.axvline(0, color=MUTED, lw=0.8, zorder=1)
+    ax.axhline(1.5, color=GRID, lw=0.8)
     ax.set_yticks(y)
-    ax.set_yticklabels([r[0] for r in rows])
-    ax.set_title(title, loc="left", fontsize=8.5, color=INK, pad=4)
+    ax.set_yticklabels(labels)
+    ax.set_title(title, loc="left", fontsize=8.5, pad=4)
     ax.xaxis.grid(True, color=GRID, lw=0.6)
     ax.set_axisbelow(True)
     for s in ["top", "right", "left"]:
         ax.spines[s].set_visible(False)
-    ax.axhline(1.5, color=GRID, lw=0.8)
 
 
-def figure_results(ids):
-    fig, axes = plt.subplots(1, 2, figsize=(6.3, 2.3), sharey=True)
-    dumbbell(axes[0], "ndcg@10", ids, "(a) nDCG@10")
-    dumbbell(axes[1], "recall@100", ids, "(b) Recall@100")
-    axes[0].set_xlim(0.35, 0.78)
-    axes[1].set_xlim(0.62, 1.01)
-    handles = [
-        plt.Line2D([], [], marker="o", ls="", color=HUMAN, ms=6, label="French (human)"),
-        plt.Line2D([], [], marker="s", ls="", color=MACHINE, ms=6, label="French (MT)"),
-        plt.Line2D([], [], marker="|", ls="", color=ENGLISH, ms=9, mew=1.6, label="English (original)"),
-    ]
-    fig.legend(handles=handles, loc="upper center", ncol=3, frameon=False, bbox_to_anchor=(0.6, 1.04))
-    fig.text(0.995, 0.01, "* p < 0.05   ** p < 0.01 (paired t-test, n = 300)", ha="right", fontsize=6.5, color=MUTED)
-    fig.tight_layout(rect=(0, 0.03, 1, 0.93))
-    fig.savefig(f"{OUT}/results_dumbbell.pdf")
-    fig.savefig(f"{OUT}/results_dumbbell.png", dpi=200)
+def figure_differences(ids):
+    significant = corrected_significance(ids)
+    fig, axes = plt.subplots(1, 2, figsize=(6.3, 2.45), sharey=True)
+    forest(axes[0], "ndcg@10", ids, "(a) nDCG@10", significant)
+    forest(axes[1], "recall@100", ids, "(b) Recall@100", significant)
+    for ax in axes:
+        ax.set_xlabel("MT \u2212 human (95% CI)")
+        ax.set_xlim(-0.065, 0.115)
+    handles = [plt.Line2D([], [], marker=mk, ls="", color=c, ms=5.5, label=n) for n, c, mk in MT]
+    handles.append(plt.Line2D([], [], marker="o", ls="", mfc="white", mec=MUTED, ms=5.5, label="open: not significant after correction"))
+    fig.legend(handles=handles, loc="upper center", ncol=4, frameon=False, bbox_to_anchor=(0.5, 1.03), fontsize=7, handletextpad=0.3, columnspacing=1.2)
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    fig.savefig(f"{OUT}/mt_minus_human.pdf")
+    fig.savefig(f"{OUT}/mt_minus_human.png", dpi=200)
 
 
-def figure_overlap(ids, human, machine):
-    oh = np.array([english_overlap(human[i], english[i]) for i in ids])
-    om = np.array([english_overlap(machine[i], english[i]) for i in ids])
-    gap = (per_query(load_run("french_machine", "direct_bm25"), "recall@100", ids)
-           - per_query(load_run("french_human", "direct_bm25"), "recall@100", ids))
-    groups = [("MT keeps fewer\nEnglish words", om < oh), ("Same", om == oh), ("MT keeps more\nEnglish words", om > oh)]
-    vals = [gap[mask].mean() for _, mask in groups]
-    ns = [int(mask.sum()) for _, mask in groups]
-    fig, ax = plt.subplots(figsize=(3.05, 1.9))
+def figure_overlap(ids):
+    human = read_tsv("translations/scifact_queries_fr_human.tsv")
+    oh = np.array([overlap(human[i], english[i]) for i in ids])
+    bh = per_query(load(CONDITIONS["Human"], "direct_bm25"), "recall@100", ids)
+    fig, ax = plt.subplots(figsize=(3.05, 2.25))
+    groups = ["MT keeps fewer\nEnglish words", "Same", "MT keeps more\nEnglish words"]
     x = np.arange(3)
-    ax.bar(x, vals, width=0.55, color=[HUMAN if v < 0 else MACHINE for v in vals], zorder=2)
+    width = 0.25
+    out = {}
+    for k, (name, color, _) in enumerate(MT):
+        q = read_tsv(f"results/robustness/queries__{CONDITIONS[name]}.tsv")
+        om = np.array([overlap(q[i], english[i]) for i in ids])
+        gap = per_query(load(CONDITIONS[name], "direct_bm25"), "recall@100", ids) - bh
+        masks = [om < oh, om == oh, om > oh]
+        vals = np.array([gap[mk].mean() if mk.any() else 0.0 for mk in masks])
+        ns = [int(mk.sum()) for mk in masks]
+        cis = np.array([boot_mean(gap[mk]) for mk in masks])
+        out[name] = list(zip(vals, ns))
+        xs = x + (k - 1) * width
+        ax.bar(xs, vals, width=width - 0.03, color=color, label=name, zorder=2)
+        ax.errorbar(xs, vals, yerr=[vals - cis[:, 0], cis[:, 1] - vals], fmt="none", ecolor=INK, elinewidth=0.7, capsize=1.5, zorder=4)
+        for xi, lo, hi, n in zip(xs, cis[:, 0], cis[:, 1], ns):
+            ax.text(xi, hi + 0.012 if n and hi >= 0 else 0.012, f"{n}", ha="center", va="bottom", fontsize=5.5, color=MUTED)
     ax.axhline(0, color=MUTED, lw=0.8, zorder=3)
-    for xi, v, n in zip(x, vals, ns):
-        ax.text(xi, v + (0.006 if v >= 0 else -0.006), f"{v:+.3f}".replace("-", "\u2212") + f"\n(n = {n})", ha="center",
-                va="bottom" if v >= 0 else "top", fontsize=7, color=INK)
     ax.set_xticks(x)
-    ax.set_xticklabels([g[0] for g in groups])
+    ax.set_xticklabels(groups)
     ax.set_ylabel("BM25 Recall@100\nMT \u2212 human")
-    lo, hi = min(vals + [0]), max(vals + [0])
-    ax.set_ylim(lo - 0.06, hi + 0.06)
     ax.yaxis.grid(True, color=GRID, lw=0.6)
     ax.set_axisbelow(True)
     for s in ["top", "right"]:
         ax.spines[s].set_visible(False)
     ax.tick_params(axis="y", colors=MUTED)
+    ax.legend(frameon=False, fontsize=6.5, loc="lower right")
     fig.tight_layout()
     fig.savefig(f"{OUT}/overlap_gap.pdf")
     fig.savefig(f"{OUT}/overlap_gap.png", dpi=200)
-    return dict(zip([g[0].replace("\n", " ") for g in groups], zip(vals, ns)))
+    return out
 
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    ids, human, machine = ids_and_queries()
-    figure_results(ids)
-    print(json.dumps(figure_overlap(ids, human, machine), indent=1))
+    ids = sorted(read_tsv("translations/scifact_queries_fr_human.tsv"), key=int)
+    figure_differences(ids)
+    for name, v in figure_overlap(ids).items():
+        print(name, [(round(a, 3), n) for a, n in v])
     print("Saved figures to", OUT)
