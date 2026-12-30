@@ -10,6 +10,7 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{url}
 \usepackage{amsmath}
 \usepackage{xcolor}
 \usepackage{tikz}
@@ -43,7 +44,7 @@ English is the working language of most scientific publishing. A French-speaking
 
 Building such benchmarks by hand is costly, so their queries are typically produced with machine translation (MT). This shortcut rests on an assumption that is rarely examined: that machine-translated queries resemble the queries real users would write. They may not. MT systems tend to preserve source-language material, such as acronyms, technical terms and spellings, that a native speaker would naturally render in their own language. Against an English corpus, every preserved English word is a free match. A benchmark built with MT could therefore reward a property that genuine French queries do not have.
 
-We examine this possibility in scientific claim retrieval, asking whether machine-translated queries paint a different picture of French-to-English retrieval than human-translated ones, and for which methods. To answer it, we contribute:
+We examine this possibility in scientific claim retrieval, asking whether machine-translated queries paint a different picture of French-to-English retrieval than human-translated ones, and for which methods. The paper is therefore a benchmark audit: rather than proposing a new retriever, it tests whether a common evaluation shortcut measures what it is meant to measure. To answer it, we contribute:
 
 \begin{itemize}
 \setlength\itemsep{0pt}
@@ -121,7 +122,7 @@ The alternative removes the language barrier before retrieval: NLLB-200 translat
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/results_dumbbell.pdf}
-\caption{Human versus machine-translated French queries for six pipelines; grey ticks mark the original English. (a)~At the top of the ranking, the two query sets are statistically indistinguishable. (b)~In recall, machine-translated queries score significantly higher wherever BM25 contributes, but not for dense-only or translate-then-search pipelines. Exact values are in Appendix~\ref{app:numbers}.}
+\caption{Human versus machine-translated French queries for six pipelines; grey ticks mark the original English. (a)~At the top of the ranking, the two query sets are statistically indistinguishable. (b)~In recall, machine-translated queries score significantly higher wherever BM25 contributes, but not for dense-only or translate-then-search pipelines. Markers show paired t-tests; Wilcoxon signed-rank tests give identical markers. Exact values are in Appendix~\ref{app:numbers}.}
 \label{fig:results}
 \end{figure*}
 
@@ -206,6 +207,12 @@ A plausible explanation for the pattern in Figure~\ref{fig:results} is that dens
 
 Machine-translated queries are a convenient substitute for human ones, and at the top of the ranking they behave much like them. This convenience, however, hides a systematic bias: by leaving English terms in place, MT gives keyword-based retrieval an advantage that genuine French queries do not offer. Benchmarks built from machine-translated queries therefore overstate how well lexical and hybrid CLIR serve real users, and their recall figures should be read with that caveat. For French-speaking researchers, the practical lesson is encouraging: translating the query into English and re-ranking with a domain-tuned cross-encoder brings French search close to English. We release the human-translated queries to support more realistic evaluation.
 
+\ifdefined\named
+\paragraph{Code and data.} The French queries, code and result files are available at {\small\url{https://github.com/oumaabou/Cross-lingual-scientific-search}}.
+\else
+\paragraph{Code and data.} The French queries, code and result files will be released upon publication.
+\fi
+
 \section*{Limitations}
 
 All queries come from a single translator and a single domain, biomedical claims, so other translators and fields may behave differently. With 300 queries, small nDCG@10 differences may exist but remain undetected. We compare against one MT system, NLLB-200; LLM-based translation may preserve more or fewer English terms. The fine-tuned re-ranker was trained with one random seed, and its score varied slightly across two runs; averaging over several seeds would make the comparison more robust. Finally, the proofreading pass revised 34 queries; we release both versions so its influence can be assessed.
@@ -217,23 +224,42 @@ All queries come from a single translator and a single domain, biomedical claims
 \section{Full Results}
 \label{app:numbers}
 
-\begin{table}[h]
+\begin{table}[h!]
 \centering
-\scriptsize
-\setlength{\tabcolsep}{2.5pt}
+\small
 \begin{tabular}{lccc}
 \toprule
 Pipeline & English & FR human & FR MT \\
 \midrule
-Direct: BM25 & .686 / .913 & .392 / .655 & .386 / .697 \\
-Direct: mE5 & .677 / .925 & .519 / .862 & .538 / .861 \\
-Direct: BM25 + mE5 & .716 / .948 & .531 / .859 & .545 / .898 \\
-Direct: + m. re-ranker & .737 / .948 & .680 / .859 & .686 / .898 \\
-Translate: BM25 + bge & .723 / .965 & .703 / .948 & .704 / .952 \\
-Translate: + ft. re-ranker & .744 / .965 & .721 / .948 & .724 / .952 \\
+\multicolumn{4}{l}{\emph{nDCG@10}} \\
+Direct: BM25 & .686 & .392 & .386 \\
+Direct: mE5 & .677 & .519 & .538 \\
+Direct: BM25 + mE5 & .716 & .531 & .545 \\
+Direct: + m. re-ranker & .737 & .680 & .686 \\
+Translate: BM25 + bge & .723 & .703 & .704 \\
+Translate: + ft. re-ranker & .744 & .721 & .724 \\
+\midrule
+\multicolumn{4}{l}{\emph{Recall@100}} \\
+Direct: BM25 & .913 & .655 & .697 \\
+Direct: mE5 & .925 & .862 & .861 \\
+Direct: BM25 + mE5 & .948 & .859 & .898 \\
+Direct: + m. re-ranker & .948 & .859 & .898 \\
+Translate: BM25 + bge & .965 & .948 & .952 \\
+Translate: + ft. re-ranker & .965 & .948 & .952 \\
 \bottomrule
 \end{tabular}
-\caption{nDCG@10 / Recall@100 for every pipeline and query set. The fine-tuned re-ranker reached .741 (Table~\ref{tab:english}) and .744 (here) on English in two training runs.}
+\caption{Scores for every pipeline and query set, from the same run as Figure~\ref{fig:results}. The fine-tuned re-ranker reached .741 on English in the separate run of Table~\ref{tab:english}.}
 \end{table}
+
+\section{Implementation Details}
+\label{app:details}
+
+\paragraph{Retrieval.} BM25 uses bm25s with its default Lucene variant ($k_1 = 1.5$, $b = 0.75$), English stemming and stopword removal; French queries use French stopwords and the same English stemmer, and words absent from the corpus vocabulary are ignored. Dense retrieval uses exact inner-product search over L2-normalised embeddings, with the prefixes recommended for each model. Reciprocal rank fusion uses $k = 60$, and every first stage returns 100 candidates.
+
+\paragraph{Re-rankers.} Re-rankers score query--abstract pairs truncated to 512 tokens. The fine-tuned cross-encoder starts from ms-marco-MiniLM-L-6-v2 and is trained for 2 epochs with AdamW (learning rate $2 \times 10^{-5}$, batch size 16, 10\% linear warm-up), binary cross-entropy and mixed precision. Each training claim contributes all of its relevant abstracts as positives and 4 negatives sampled from its BM25 top 30. The epoch with the best nDCG@10 on the held-out tenth of the training claims is kept.
+
+\paragraph{Translation.} NLLB-200 (distilled, 600M parameters) uses beam search with 4 beams in both directions.
+
+\paragraph{Hardware.} All neural components run on a single NVIDIA T4 GPU.
 
 \end{document}
