@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this work, please cite it as below."
-title: "Machine-Translated Queries Overstate Cross-Lingual Retrieval: Evidence from Human-Translated French Scientific Claims"
+title: "Machine-Translated Queries Overstate Lexical Cross-Lingual Retrieval: Evidence from Human-Translated French Scientific Claims"
 authors:
   - family-names: "Aboubakar Abdi"
     given-names: "Oumalkaire"
