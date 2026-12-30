@@ -1,5 +1,6 @@
 \documentclass[11pt]{article}
-\usepackage[review]{acl}
+\providecommand{\paperoption}{review}
+\expandafter\usepackage\expandafter[\paperoption]{acl}
 \usepackage{times}
 \usepackage{latexsym}
 \usepackage[T1]{fontenc}
@@ -20,7 +21,14 @@
 
 \title{Lost in Machine Translation? Human-Translated French Queries\\for Cross-Lingual Scientific Retrieval}
 
+\ifdefined\named
+\author{Oumalkaire Aboubakar Abdi \\
+  Asia Pacific University of Technology \& Innovation \\
+  De Montfort University \\
+  \texttt{OumalkaireAboubakar@outlook.com}}
+\else
 \author{Anonymous submission}
+\fi
 
 \begin{document}
 \maketitle
