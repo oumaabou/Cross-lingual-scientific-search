@@ -21,7 +21,7 @@
 \definecolor{machine}{HTML}{F47230}
 \definecolor{boxline}{HTML}{8A8A8A}
 
-\title{Lost in Machine Translation? Human-Translated French Queries\\for Cross-Lingual Scientific Retrieval}
+\title{Machine-Translated Queries Overstate Cross-Lingual Retrieval:\\Evidence from Human-Translated French Scientific Claims}
 
 \ifdefined\named
 \author{Oumalkaire Aboubakar Abdi \\
@@ -36,16 +36,16 @@
 \maketitle
 
 \begin{abstract}
-Scientific knowledge is published overwhelmingly in English, so French-speaking researchers often search English literature in French. Benchmarks for this cross-lingual task usually build their queries with machine translation (MT). We release 300 SciFact claims translated into French by a native speaker and compare them with queries from three MT systems, including a large language model, across six retrieval pipelines. At the top of the ranking, human and machine queries score alike: no difference is detected, and most pipelines are equivalent within 0.03 nDCG@10. Recall diverges. With BM25, every MT system retrieves more relevant abstracts than the human queries, by 4 to 7 points, and the gain carries into hybrid pipelines, while dense retrieval and translate-then-search are unaffected. The cause is lexical leakage: MT keeps English acronyms and terms that a French speaker would translate, and these words match the English corpus. Removing them from the MT queries erases the gain, and adding them to the human queries reproduces most of it. A larger MT model does not reduce the effect, and the language model leaks the most. Benchmarks built from machine-translated queries therefore overstate the recall of lexical cross-lingual retrieval for real users.
+Scientific knowledge is published overwhelmingly in English, so French-speaking researchers often search English literature in French. Benchmarks for this cross-lingual task usually build their queries with machine translation (MT). We release 300 SciFact claims translated into French by a native speaker and compare them with queries from three MT systems, including a large language model, across six retrieval pipelines. The claims are declarative sentences rather than typed search queries, which isolates the effect of translation on a standard benchmark. At the top of the ranking, human and machine queries score similarly: no difference is detected, and most pipelines are equivalent within 0.03 nDCG@10. Recall diverges. With BM25, every MT system retrieves more relevant abstracts than the human queries, by 6 to 10\% in relative terms; after correction for multiple comparisons, the gain remains significant for the language model. Dense retrieval and translate-then-search are unaffected. The cause is lexical leakage: MT keeps English acronyms and terms that a French speaker would translate, and these words match the English corpus. Removing them from the MT queries erases the gain, and adding them to the human queries reproduces most of it. A larger MT model does not reduce the effect, and the language model leaks the most. Benchmarks built from machine-translated queries therefore overstate the recall of lexical cross-lingual retrieval for real users.
 \end{abstract}
 
 \section{Introduction}
 
-English is the working language of most scientific publishing. A French-speaking student who formulates a question in French must therefore either translate it or rely on a system that bridges the two languages. Cross-lingual information retrieval (CLIR) offers that bridge, and its progress is tracked on benchmarks that pair non-English queries with English documents.
+English is the working language of most scientific publishing, so a French-speaking student with a question in French must either translate it or rely on cross-lingual information retrieval (CLIR), whose progress is tracked on benchmarks that pair non-English queries with English documents.
 
-Building such benchmarks by hand is costly, so their queries are typically produced with machine translation (MT). This shortcut rests on an assumption that is rarely examined: that machine-translated queries resemble the queries real users would write. They may not. MT systems tend to preserve source-language material, such as acronyms, technical terms and spellings, that a native speaker would naturally render in their own language, as we confirm in \S\ref{sec:analysis}. Against an English corpus, every preserved English word is a free match. A benchmark built with MT could therefore reward a property that genuine French queries do not have.
+Building such benchmarks by hand is costly, so their queries are typically produced with machine translation (MT). This shortcut assumes, rarely with a check, that machine-translated queries resemble those real users would write. MT systems tend to preserve source-language material, such as acronyms, technical terms and spellings, that a native speaker would naturally render in their own language, as we confirm in \S\ref{sec:analysis}. Against an English corpus, every preserved English word is a free match. A benchmark built with MT could therefore reward a property that genuine French queries do not have.
 
-We examine this possibility in scientific claim retrieval, asking whether machine-translated queries paint a different picture of French-to-English retrieval than human-translated ones, and for which methods. Rather than proposing a new retriever, we audit whether a common evaluation shortcut measures what it is meant to measure, and contribute:
+We examine this possibility in scientific claim retrieval. Rather than proposing a new retriever, we audit whether a common evaluation shortcut measures what it is meant to measure, and contribute:
 
 \begin{itemize}
 \setlength\itemsep{0pt}
@@ -57,13 +57,13 @@ We examine this possibility in scientific claim retrieval, asking whether machin
 \section{Related Work}
 
 \paragraph{French--English academic retrieval.}
-The closest resource is CLIRudit \citep{valentini-etal-2025-clirudit}, which pairs English author keywords with French abstracts from the \'Erudit platform and benchmarks sparse and dense retrievers with and without translation. Our setting complements it: queries are French and documents English, the more common situation for French-speaking researchers, and queries are full claims rather than keywords. Early French--English systems already translated queries with bilingual dictionaries \citep{capstick2000system}.
+The closest resource is CLIRudit \citep{valentini-etal-2025-clirudit}, which pairs English author keywords with French abstracts from the \'Erudit platform and benchmarks sparse and dense retrievers with and without translation. Our setting complements it: queries are French claims and documents English, the more common situation for French-speaking researchers. Early French--English systems already translated queries with bilingual dictionaries \citep{capstick2000system}.
 
 \paragraph{Translated benchmarks.}
 BEIR \citep{thakur2021beir}, which includes SciFact \citep{wadden-etal-2020-fact}, has been machine-translated into Dutch \citep{lotfi-etal-2025-beir}, adapted for Russian \citep{kovalev2025rusbeir}, and released in a multilingual subset that includes French SciFact \citep{lighton-nanobeir}. These resources translate both queries and documents and evaluate monolingual retrieval. We keep the English corpus intact and vary only how the queries are translated, which isolates the effect of the translation itself.
 
 \paragraph{Can MT stand in for human test sets?}
-\citet{rajaee-etal-2025-empirical} find that machine-translated benchmarks are a valuable but not yet fully reliable proxy for human-annotated ones. In CLIR, \citet{zuo-etal-2025-evaluating} show that strong rerankers still depend heavily on MT. Neither question has, to our knowledge, been studied for scientific retrieval with human-translated queries, which is the gap we address.
+\citet{rajaee-etal-2025-empirical} find that machine-translated benchmarks are a valuable but not yet fully reliable proxy for human-annotated ones. In CLIR, \citet{zuo-etal-2025-evaluating} show that strong rerankers still depend heavily on MT. To our knowledge, neither question has been studied for scientific retrieval with human-translated queries.
 
 \section{A Human-Translated French Query Set}
 \label{sec:data}
@@ -75,7 +75,7 @@ We start from the 300 claims of the SciFact test set as distributed in BEIR. Eac
 A native French speaker translated all 300 claims by hand, consulting dictionaries and terminology resources for specialised terms but never sentence-level translation tools. Four guidelines shaped the result. Each claim is written as a French researcher would phrase it, in neutral scientific French rather than a word-for-word rendering. The meaning and strength of every claim are preserved exactly, so no negation or hedge is added, removed or reversed. Standard French acronyms replace English ones whenever they exist (for example, \emph{vMCJ} for \emph{vCJD} and \emph{TAB} for \emph{BAT}), while gene and protein names stay unchanged. Finally, evident typos in the English source are not reproduced. These guidelines matter for our findings: a translator told to keep English terminology would leave more English in place, so we release them with the data.
 
 \paragraph{Quality control.}
-A single proofreading pass revised 34 of the 300 queries, mostly to restore the exact strength of a claim. Both versions are released, and rerunning every pipeline on the original wording leaves all scores within 0.005 of the revised set, so our conclusions do not depend on the proofreading.
+A single proofreading pass revised 34 queries, mostly to restore the exact strength of a claim. Both versions are released, and every score on the original wording lies within 0.005 of the revised set.
 
 \paragraph{Machine-translated counterparts.}
 To represent the conventional alternative, we translate the same English claims with three systems of increasing capacity: NLLB-200 with 600M and 1.3B parameters \citep{nllb2022}, both with beam search, and the instruction-tuned language model Qwen2.5-7B-Instruct \citep{qwen2024}, prompted to translate each claim as a French researcher would write it.
@@ -90,17 +90,17 @@ The corpus consists of the 5{,}183 English SciFact abstracts. Each pipeline is r
 The French query is matched against the English abstracts as it stands. BM25 \citep{lu2024bm25s} provides lexical matching, multilingual-e5-small \citep[mE5;][]{wang2024multilingual} provides language-independent semantic matching, and reciprocal rank fusion \citep{cormack2009reciprocal} combines the two. A multilingual cross-encoder, bge-reranker-v2-m3, then re-scores the top 100 candidates.
 
 \paragraph{Translate-then-search.}
-The alternative removes the language barrier before retrieval: NLLB-200 (600M) translates every French query set back into English with the same settings, so all translate-then-search results below refer to this back-translator, after which the strongest English pipeline applies. This pipeline fuses BM25 with the English encoder bge-small-en-v1.5 and re-ranks the candidates with a cross-encoder \citep{nogueira2019passage}, ms-marco-MiniLM-L-6-v2, fine-tuned on SciFact training claims with hard negatives mined by BM25. A held-out tenth of the training claims selects the best epoch, so test claims never influence training. We train with three random seeds and report the mean.
+The alternative removes the language barrier before retrieval: NLLB-200 (600M) translates every French query set back into English, so all translate-then-search results refer to this back-translator, and the strongest English pipeline then applies. This pipeline fuses BM25 with the English encoder bge-small-en-v1.5 and re-ranks the candidates with a cross-encoder \citep{nogueira2019passage}, ms-marco-MiniLM-L-6-v2, fine-tuned on SciFact training claims with hard negatives mined by BM25. A held-out tenth of the training claims selects the best epoch; we report the mean over three seeds.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/mt_minus_human.pdf}
-\caption{How much each machine-translated query set gains over the human French queries, per pipeline, with 95\% confidence intervals over the 300 claims. Filled markers remain significant in both paired t-tests and Wilcoxon tests after Benjamini--Hochberg correction over all 36 comparisons. (a)~At the top of the ranking, no MT system differs from human queries. (b)~In recall, every interval for BM25 lies above zero, as do both NLLB intervals for the fused pipelines; dense-only and translate-then-search pipelines show no gain. Absolute scores are in Appendix~\ref{app:numbers}.}
+\caption{How much each machine-translated query set gains over the human French queries, per pipeline, with 95\% confidence intervals over the 300 claims. Filled markers remain significant in both paired tests after correction over the 30 distinct comparisons. (a)~At the top of the ranking, no MT system differs significantly from human queries; 10 of the 18 comparisons are equivalent within $\pm$0.03, and the other 8 are inconclusive. (b)~In recall, every interval for BM25 lies above zero, as do both NLLB intervals for the fused pipelines; dense-only and translate-then-search pipelines show no gain. Absolute scores are in Appendix~\ref{app:numbers}.}
 \label{fig:results}
 \end{figure*}
 
 \paragraph{Evaluation.}
-We report nDCG@10, which rewards relevant abstracts at the very top, and Recall@100, which bounds what any re-ranker can achieve. Each machine-translated query set is compared with the human set claim by claim, using paired t-tests and Wilcoxon signed-rank tests computed with ranx \citep{bassani2022ranx} and SciPy. Because we run 36 such comparisons (three MT systems, six pipelines, two metrics), we also report Benjamini--Hochberg and Holm corrections. Absence of a difference is not evidence of equality, so for nDCG@10 we additionally test equivalence within $\pm$0.03 with two one-sided tests (a 90\% interval inside the margin).
+We report nDCG@10, which rewards relevant abstracts at the very top, and Recall@100, which bounds what any re-ranker can achieve. Each machine-translated query set is compared with the human set claim by claim, using paired t-tests and Wilcoxon signed-rank tests computed with ranx \citep{bassani2022ranx} and SciPy. Three MT systems, six pipelines and two metrics give 36 comparisons, of which 30 are distinct, since a re-ranker re-orders its first stage's candidates and so shares its recall. We correct over these 30 with Benjamini--Hochberg, which controls the false discovery rate, and with the stricter Holm procedure, which controls the family-wise error rate. Absence of a difference is not evidence of equality, so for nDCG@10 we also test equivalence with two one-sided tests. The margin of $\pm$0.03 is about 4\% of the strongest pipelines' scores and close to the 0.024 gap between French and English in our best pipeline, the smallest difference we consider practically relevant.
 
 \section{Results}
 \label{sec:results}
@@ -110,13 +110,13 @@ We report nDCG@10, which rewards relevant abstracts at the very top, and Recall@
 A well-tuned English system sets the upper bound for French (Table~\ref{tab:english} in Appendix~\ref{app:numbers}). Fusion improves over either retriever alone, so keywords and embeddings capture complementary evidence. A re-ranker trained on MS MARCO lowers quality, since short web questions and passages differ from scientific claims and abstracts, but fine-tuning it on SciFact claims reverses the effect and yields the best English system, at 0.746 nDCG@10.
 
 \paragraph{Translating back to English works best.}
-For human French queries, direct keyword search suffers most, since few French words appear in English abstracts. Multilingual embeddings narrow the gap, and the multilingual re-ranker narrows it further. Yet translating the query back into English remains the most effective strategy: combined with the fine-tuned re-ranker, it brings human French queries within 0.024 nDCG@10 of the original English, about 3\% in relative terms (Appendix~\ref{app:numbers}).
+For human French queries, direct keyword search suffers most, since few French words appear in English abstracts; multilingual embeddings and the multilingual re-ranker narrow the gap. Yet translating the query back into English remains the most effective strategy: combined with the fine-tuned re-ranker, it brings human French queries within 0.024 nDCG@10 of the original English, about 3\% in relative terms (Appendix~\ref{app:numbers}).
 
 \paragraph{Human and machine queries agree at the top\ldots}
-Turning to our central question, Figure~\ref{fig:results}a compares each MT system with the human queries. At the top of the ranking, no MT system differs from the human queries in nDCG@10, for any pipeline. The agreement is also positive evidence: for 10 of the 18 comparisons, the difference lies within $\pm$0.03, and the remaining intervals are too wide to decide. Judged by ranking quality alone, a machine-translated benchmark would appear to be a faithful substitute.
+Turning to our central question, Figure~\ref{fig:results}a compares each MT system with the human queries. At the top of the ranking, no MT system differs from the human queries in nDCG@10, for any pipeline. The agreement is also positive evidence: for 10 of the 18 comparisons, the difference lies within $\pm$0.03, and the remaining intervals are too wide to decide. Judged by ranking quality alone, a machine-translated benchmark would appear to be an adequate substitute.
 
 \paragraph{\ldots but not in recall.}
-Recall tells a different story (Figure~\ref{fig:results}b). With BM25 alone, all three MT systems retrieve more relevant abstracts than the human queries, and the gain grows from NLLB-600M to the language model, whose advantage reaches 0.065 (95\% CI 0.027 to 0.103). Both NLLB systems also gain in the fused pipelines. Correcting for 36 comparisons tempers individual results: under Benjamini--Hochberg, three of the seven gains remain significant, and none survives the more conservative Holm procedure. The pattern itself is consistent, however: every interval for BM25 lies above zero, and the gap vanishes for dense retrieval alone and for translate-then-search. The inflation is therefore specific to lexical matching, which points to the words the query sets contain.
+Recall tells a different story (Figure~\ref{fig:results}b). With BM25 alone, all three MT systems retrieve more relevant abstracts than the human queries, 6 to 10\% more in relative terms, and the gain grows from NLLB-600M to the language model, whose advantage reaches 0.065 (95\% CI 0.027 to 0.103). Both NLLB systems also gain in the fused pipelines. After correction, the language model's BM25 gain remains significant under both procedures (adjusted p~=~0.042), while the four distinct NLLB gains fall short (adjusted p from 0.058 to 0.13; Appendix~\ref{app:pvalues}). The smaller gains are thus not conclusive one by one, but their direction is consistent across all three systems, every BM25 interval lies above zero, and the gap vanishes for dense retrieval alone and for translate-then-search. The inflation is therefore specific to lexical matching, which points to the words the query sets contain.
 
 \section{Why Machine-Translated Queries Look Better}
 \label{sec:analysis}
@@ -124,15 +124,9 @@ Recall tells a different story (Figure~\ref{fig:results}b). With BM25 alone, all
 \paragraph{Machine translation leaves English behind.}
 To test this explanation, we measure for each claim the share of its English words that reappear unchanged in the French query. The human translation keeps 15\% of them, mostly gene names, symbols and words that French shares with English; every MT system keeps 19--20\%, and does so in 104 to 127 claims against only 8 to 13 in the opposite direction (all p~$<$~10$^{-15}$). Not every extra word is a mistake: about half are also ordinary French words, such as \emph{expression} or \emph{patients}. The rest is genuine leakage: English acronyms that have a French form, as when MT writes \emph{BAT} where a French speaker writes \emph{TAB}, and English-only words such as \emph{venules} (Appendices~\ref{app:taxonomy} and~\ref{app:examples}). Dense encoders likely place \emph{TAB} and \emph{BAT} close together, and translate-then-search returns every query to English, so such overlap matters only for literal matching.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/overlap_gap.pdf}
-\caption{BM25 recall advantage of MT over human queries, by whether MT keeps fewer, as many or more English words than the human translation (bootstrap 95\% intervals; numbers of claims above).}
-\label{fig:overlap}
-\end{figure}
 
-\paragraph{The leftover English explains the recall gap.}
-Grouping claims by this difference (Figure~\ref{fig:overlap}), recall rises where MT keeps more English, falls where it keeps less, and barely moves where the two coincide. Across claims, the difference in kept words correlates with the difference in recall for all three systems (Spearman $\rho$ from 0.16 to 0.18, each with a bootstrap interval above zero). Since the association is modest per claim, we test the mechanism directly.
+\paragraph{The leftover English tracks the recall gap.}
+Recall rises where MT keeps more English than the human translation, falls where it keeps less, and barely moves where the two coincide (Figure~\ref{fig:overlap} in Appendix~\ref{app:taxonomy}). Across claims, the difference in kept words correlates with the difference in recall for all three systems (Spearman $\rho$ from 0.16 to 0.18, each bootstrap interval above zero). Because this association is modest and not every per-system test is conclusive, we test the mechanism directly.
 
 \begin{table}[t]
 \centering
@@ -149,22 +143,31 @@ MT as produced & +.042\rlap{*} & +.045\rlap{*} & +.065\rlap{*} \\
 Human + MT's extra English & +.040\rlap{*} & +.035\rlap{*} & +.055\rlap{*} \\
 \bottomrule
 \end{tabular}
-\caption{Ablation of the extra English words. \emph{Leaked words} exclude words that are also French; the control removes as many random words not taken from the English claim. * p~$<$~0.05 in both tests.}
+\caption{Ablation of the extra English words. \emph{Leaked words} exclude words that are also French. The control deletes as many words, drawn at random from the MT query's words that do not occur in the English claim. * p~$<$~0.05 in both tests.}
 \label{tab:ablation}
 \end{table}
 
 \paragraph{Removing the leftover English removes the gain.}
-For each claim, we take the English words that MT keeps but the human translation does not, then edit the queries in both directions (Table~\ref{tab:ablation}). Deleting these words from the MT queries erases the recall advantage of every system, and deleting only the genuinely leaked ones, while keeping words that are also French, is enough. Inserting the same words into the human queries reproduces most of the gain. Deleting as many other words instead leaves the advantage intact, so the effect comes from these particular words, not from query length. It also qualifies the agreement at the top: stripped of its extra English, MT ranks below the human queries with BM25 (nDCG@10 lower by 0.036 to 0.050, Appendix~\ref{app:ablation}), so leaked English masks a weaker match elsewhere in the query.
+For each claim, we take the English words that MT keeps but the human translation does not, then edit the queries in both directions (Table~\ref{tab:ablation}). Deleting only the genuinely leaked words, while keeping those that are also French, reduces the advantage to .000, +.011 and +.015 for the three systems, none distinguishable from the human queries. Inserting the extra words into the human queries reproduces most of the gain, significantly for every system (p~$\leq$~0.003). Deleting as many other words instead leaves the advantage intact, so the effect comes from these particular words, not from shortening the query.
+
+\paragraph{Leaked English also hides a deficit.}
+Deleting all extra English does more than erase the advantage: MT then falls below the human queries, by 0.036 to 0.050 nDCG@10 with BM25 (Appendix~\ref{app:ablation}). Part of this drop is structural, because the human translation keeps a few English words that MT translates (19 to 37 in total), and stripping removes only MT's surplus. Either way, the near parity at the top of the ranking depends on leaked English, and the recall advantage reflects a spurious match, not better translation.
 
 \paragraph{Stronger translation does not remove the bias.}
-The larger NLLB model behaves like the smaller one, and the language model, although asked to write as a French researcher would, keeps the most English and gains the most recall: fluency does not extend to replacing established English terms.
+The larger NLLB model behaves like the smaller one, and the language model, although asked to write as a French researcher would, keeps the most English and gains the most recall. Its surplus is not shared vocabulary: it keeps about as many words that are also French as the NLLB models (87 against 84 and 76), but more English-only words (65 against 48 and 43) and acronyms (37 against 30 and 25).
 
 
 
 
 \section{Conclusion}
 
-Machine-translated queries behave like human ones at the top of the ranking but hide a systematic bias: by leaving English terms in place, MT gives keyword retrieval an advantage that genuine French queries lack, and larger models do not remove it. MT-built benchmarks therefore overstate how well lexical and hybrid CLIR serve real users. For benchmark builders, three inexpensive steps follow: report how many source words survive translation, post-edit acronyms and terminology into the target language, and compare recall, not only nDCG, against a small human-translated subset. For French-speaking researchers, translating the query into English and re-ranking with a domain-tuned cross-encoder brings search close to English quality.
+Machine-translated queries behave like human ones at the top of the ranking but hide a systematic bias: by leaving English terms in place, MT gives keyword retrieval an advantage that genuine French queries lack, and larger models do not remove it. MT-built benchmarks therefore overstate how well lexical and hybrid CLIR serve real users, and hybrid systems evaluated on them should report lexical and dense contributions separately.
+
+\vspace{3pt}
+\noindent\fcolorbox{boxline}{gray!6}{\parbox{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}{\small\textbf{Recommendations for benchmark builders.} (1)~Report how many source words survive translation. (2)~Post-edit acronyms and terminology into the target language. (3)~Compare recall, not only nDCG, against a small human-translated subset.}}
+\vspace{1pt}
+
+For French-speaking researchers, translating the query into English and re-ranking with a domain-tuned cross-encoder brings search close to English.
 
 
 
@@ -261,13 +264,50 @@ Claims edited & 125 & 111 & 139 \\
 Extra words & 162 & 144 & 189 \\
 \bottomrule
 \end{tabular}
-\caption{Ablation results with BM25. * p~$<$~0.05 in both paired t-tests and Wilcoxon tests. The random control uses a fixed seed.}
+\caption{Ablation results with BM25. * p~$<$~0.05 in both paired t-tests and Wilcoxon tests. For each claim, the control deletes as many words as there are extra English words, drawn uniformly at random (seed 0, one draw) from the MT query's words of three or more letters that do not occur in the English claim; every occurrence of a drawn word is deleted.}
+\end{table}
+
+\section{Multiple Comparisons}
+\label{app:pvalues}
+
+Table~\ref{tab:pvalues} lists every distinct Recall@100 comparison with its raw and adjusted p-values. Adjusted values take the larger of the t-test and Wilcoxon results, since we require both. No nDCG@10 comparison is significant before correction; the smallest raw p-value is 0.052, for BM25 with the language model.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llccccc}
+\toprule
+Pipeline & MT system & Diff. & p (t-test) & p (Wilcoxon) & BH & Holm \\
+\midrule
+Direct: BM25 & NLLB-600M & +0.042 & 0.020 & 0.021 & 0.127 & 0.550 \\
+Direct: BM25 & NLLB-1.3B & +0.045 & 0.007 & 0.010 & 0.074 & 0.267 \\
+Direct: BM25 & Qwen2.5-7B & +0.065 & $<$0.001 & 0.001 & 0.042 & 0.042 \\
+Direct: mE5 & NLLB-600M & $-$0.001 & 0.921 & 0.979 & 0.988 & 1.000 \\
+Direct: mE5 & NLLB-1.3B & +0.003 & 0.825 & 0.808 & 0.988 & 1.000 \\
+Direct: mE5 & Qwen2.5-7B & $-$0.012 & 0.424 & 0.382 & 0.908 & 1.000 \\
+Direct: BM25 + mE5 & NLLB-600M & +0.038 & 0.004 & 0.004 & 0.058 & 0.112 \\
+Direct: BM25 + mE5 & NLLB-1.3B & +0.039 & 0.004 & 0.007 & 0.073 & 0.204 \\
+Direct: BM25 + mE5 & Qwen2.5-7B & +0.021 & 0.161 & 0.179 & 0.562 & 1.000 \\
+Translate: BM25 + bge & NLLB-600M & +0.003 & 0.706 & 0.705 & 0.988 & 1.000 \\
+Translate: BM25 + bge & NLLB-1.3B & +0.002 & 0.870 & 0.782 & 0.988 & 1.000 \\
+Translate: BM25 + bge & Qwen2.5-7B & $-$0.002 & 0.852 & 0.961 & 0.988 & 1.000 \\
+\bottomrule
+\end{tabular}
+\caption{Recall@100 of each MT system minus the human queries, with raw p-values and p-values adjusted over the 30 distinct comparisons. Re-ranker rows are omitted because they share the recall of their first stage.}
+\label{tab:pvalues}
 \end{table}
 
 \section{Which English Words Survive}
 \label{app:taxonomy}
 
-We classify every English word kept verbatim in a French query. \emph{Acronyms and symbols} contain at least two capitals, a digit or a Greek letter. \emph{Also French} words are common in French (Zipf frequency $\geq$ 3 in wordfreq) and not much more common in English. All other words are \emph{English-only}. Table~\ref{tab:taxonomy} counts the extra words each MT system keeps beyond the human translation; for comparison, the human queries keep 178 acronyms and symbols, 149 words that are also French and 104 English-only words, mostly gene names and terms without a French form.
+We classify every English word kept verbatim in a French query. \emph{Acronyms and symbols} contain at least two capitals, a digit or a Greek letter. \emph{Also French} words are common in French (Zipf frequency $\geq$ 3 in wordfreq) and not much more common in English. All other words are \emph{English-only}. The human translation also keeps 19, 23 and 37 English words that NLLB-600M, NLLB-1.3B and the language model translate. Table~\ref{tab:taxonomy} counts the extra words each MT system keeps beyond the human translation; for comparison, the human queries keep 178 acronyms and symbols, 149 words that are also French and 104 English-only words, mostly gene names and terms without a French form.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\textwidth]{figures/overlap_gap.pdf}
+\caption{BM25 recall advantage of MT over human queries, by whether MT keeps fewer, as many or more English words than the human translation (bootstrap 95\% intervals; numbers of claims above). The left groups are small and their intervals wide; the right group, with 104 to 127 claims, carries most of the evidence.}
+\label{fig:overlap}
+\end{figure}
 
 \begin{table}[H]
 \centering

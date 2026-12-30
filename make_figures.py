@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from analyse_french import english
-from analyse_review import bh, boot_mean
+from analyse_review import SAME_RECALL, bh, boot_mean
 from analyse_robustness import (CONDITIONS, METHODS, load, overlap, paired,
                                 per_query, read_tsv, scores)
 
@@ -26,13 +26,19 @@ def corrected_significance(ids):
     keys, pt, pw = [], [], []
     for metric in ["ndcg@10", "recall@100"]:
         for m in METHODS:
+            if metric == "recall@100" and m in SAME_RECALL:
+                continue
             h = scores(CONDITIONS["Human"], METHODS[m], metric, ids)
             for name, _, _ in MT:
                 p_t, p_w = paired(scores(CONDITIONS[name], METHODS[m], metric, ids), h)
                 keys.append((metric, m, name))
                 pt.append(p_t)
                 pw.append(p_w)
-    return {k: max(a, b) < 0.05 for k, a, b in zip(keys, bh(np.array(pt)), bh(np.array(pw)))}
+    sig = {k: max(a, b) < 0.05 for k, a, b in zip(keys, bh(np.array(pt)), bh(np.array(pw)))}
+    for m, first in SAME_RECALL.items():
+        for name, _, _ in MT:
+            sig[("recall@100", m, name)] = sig[("recall@100", first, name)]
+    return sig
 
 
 def forest(ax, metric, ids, title, significant):

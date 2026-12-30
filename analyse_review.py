@@ -11,6 +11,8 @@ from analyse_robustness import CONDITIONS, METHODS, load, paired, per_query, rea
 MT = ["NLLB-600M", "NLLB-1.3B", "Qwen2.5-7B"]
 WORD = r"[a-z0-9αβγζ\-]{3,}"
 MARGIN = 0.03
+SAME_RECALL = {"Direct: + multilingual re-ranker": "Direct: BM25 + mE5",
+               "Translate: + fine-tuned re-ranker": "Translate: BM25 + bge"}
 RNG = np.random.default_rng(0)
 
 
@@ -84,19 +86,26 @@ if __name__ == "__main__":
                     out["equivalence"].append({"pipeline": m, "mt": name, "ci90": [float(lo), float(hi)],
                                                "equivalent": bool(lo > -MARGIN and hi < MARGIN),
                                                "mde80": float(2.8 * d.std(ddof=1) / np.sqrt(len(d)))})
-    pt = np.array([t["p_t"] for t in out["tests"]])
-    pw = np.array([t["p_w"] for t in out["tests"]])
-    for t, a, b, c, e in zip(out["tests"], holm(pt), holm(pw), bh(pt), bh(pw)):
+    distinct = [t for t in out["tests"] if not (t["metric"] == "recall@100" and t["pipeline"] in SAME_RECALL)]
+    pt = np.array([t["p_t"] for t in distinct])
+    pw = np.array([t["p_w"] for t in distinct])
+    for t, a, b, c, e in zip(distinct, holm(pt), holm(pw), bh(pt), bh(pw)):
         t.update({"holm_t": float(a), "holm_w": float(b), "bh_t": float(c), "bh_w": float(e)})
+    lookup = {(t["metric"], t["pipeline"], t["mt"]): t for t in distinct}
+    for t in out["tests"]:
+        if "holm_t" not in t:
+            src = lookup[(t["metric"], SAME_RECALL[t["pipeline"]], t["mt"])]
+            t.update({k: src[k] for k in ["holm_t", "holm_w", "bh_t", "bh_w"]})
+            t["same_as"] = SAME_RECALL[t["pipeline"]]
+    out["family_size"] = len(distinct)
 
-    print(f"{len(out['tests'])} tests. Significant before / after correction (both tests must agree):")
+    print(f"{len(distinct)} distinct tests (re-ranker recall equals its first stage). Significant before / after correction (both tests must agree):")
     for t in out["tests"]:
         raw = t["p_t"] < 0.05 and t["p_w"] < 0.05
         if raw:
             print(f"  {t['metric']:<10} {t['pipeline']:<34} {t['mt']:<11} diff {t['diff']:+.3f} "
                   f"CI [{t['ci95'][0]:+.3f}, {t['ci95'][1]:+.3f}]  raw p {t['p_t']:.4f}  "
-                  f"Holm {'yes' if max(t['holm_t'], t['holm_w']) < 0.05 else 'no '}  "
-                  f"BH {'yes' if max(t['bh_t'], t['bh_w']) < 0.05 else 'no '}")
+                  f"p_w {t['p_w']:.4f}  Holm {max(t['holm_t'], t['holm_w']):.3f}  BH {max(t['bh_t'], t['bh_w']):.3f}")
 
     print(f"\nnDCG@10 equivalence within ±{MARGIN} (90% CI inside the margin):")
     for e in out["equivalence"]:
@@ -119,11 +128,12 @@ if __name__ == "__main__":
                     extra[c] += 1
                     examples[c][w] = examples[c].get(w, 0) + 1
         top = {c: [w for w, _ in sorted(examples[c].items(), key=lambda x: -x[1])[:6]] for c in cats}
-        out["taxonomy"][name] = {"kept": kept, "extra_vs_human": extra, "examples": top}
+        human_only = sum(len((words(human[q]) & words(english[q])) - words(qs[q])) for q in ids) if name != "Human" else 0
+        out["taxonomy"][name] = {"kept": kept, "extra_vs_human": extra, "kept_by_human_only": human_only, "examples": top}
         line = "  ".join(f"{c}: {kept[c]}" for c in cats)
         print(f"  {name:<11} kept   {line}")
         if name != "Human":
-            print(f"  {'':<11} extra  " + "  ".join(f"{c}: {extra[c]}" for c in cats))
+            print(f"  {'':<11} extra  " + "  ".join(f"{c}: {extra[c]}" for c in cats) + f"  kept by human only: {human_only}")
             print(f"  {'':<11} e.g.   " + " | ".join(f"{', '.join(top[c][:4])}" for c in cats))
 
     oh = np.array([len(words(human[i]) & words(english[i])) / max(1, len(words(english[i]))) for i in ids])
